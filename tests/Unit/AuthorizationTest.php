@@ -15,11 +15,11 @@ class AuthorizationTest extends TestCase
 
         Authorization::sale(230, 100.50, 10)->submit();
 
-        Http::assertSent(fn (Request $r) => $r->url() === 'https://auth.test/authenticate'
+        Http::assertSent(fn (Request $r) => $r->url() === self::TEST_AUTH_URL
             && $r->header('membershipId') === ['MEM']
             && $r->header('secretKey') === ['SECRET']);
 
-        Http::assertSent(fn (Request $r) => $r->url() === 'https://pos.test/api/authorizationpaymentcommerce'
+        Http::assertSent(fn (Request $r) => $r->url() === self::TEST_POS_URL.'authorizationpaymentcommerce'
             && $r->header('Authorization') === ['Bearer JWT']
             && $r->header('merchantUser') === ['user']
             && $r->header('merchantPasswd') === ['pass']

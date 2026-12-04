@@ -54,7 +54,6 @@ Variables del `.env`:
 | Variable | Descripción |
 |---|---|
 | `NEOPAY_POS_URL` | URL base de la API del POS (`.../api/v1/pospayment/`) |
-| `NEOPAY_POS_AUTH_URL` | URL del servicio de autenticación (`.../api/Membership/Authenticate`) |
 | `NEOPAY_POS_MEMBERSHIP_ID` | `membershipId` entregado por NeoNet |
 | `NEOPAY_POS_SECRET_KEY` | `secretKey` entregado por NeoNet |
 | `NEOPAY_POS_MERCHANT_USER` | Usuario de autenticación del comercio |
@@ -63,6 +62,7 @@ Variables del `.env`:
 | `NEOPAY_POS_CARD_ACQ_ID` | Afiliación (15 caracteres) |
 | `NEOPAY_POS_LOG_CHANNEL` | Canal de log de Laravel para registrar peticiones (desactivado si está vacío) |
 | `NEOPAY_POS_TIMEOUT` | Timeout en segundos (por defecto 30) |
+| `NEOPAY_POS_TEST` | Usa `true` para el ambiente de pruebas. El modo de producción (`false`, valor predeterminado) está pendiente de los endpoints oficiales. |
 
 No se incluyen URLs ni credenciales por defecto: si falta alguna, el paquete lanza `PosException`.
 

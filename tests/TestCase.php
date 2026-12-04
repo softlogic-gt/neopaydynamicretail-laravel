@@ -10,6 +10,10 @@ use SoftlogicGT\NeoPayDynamicRetail\NeoPayDynamicRetailServiceProvider;
 
 abstract class TestCase extends Orchestra
 {
+    protected const TEST_AUTH_URL = 'https://developer.visanet.com.gt/VNGAuthenticator/api/Membership/Authenticate';
+
+    protected const TEST_POS_URL = 'https://developervisanet.com.gt:60800/NEO_POS_SOCKET/api/v1/pospayment/';
+
     protected function getPackageProviders($app): array
     {
         return [NeoPayDynamicRetailServiceProvider::class];
@@ -23,8 +27,6 @@ abstract class TestCase extends Orchestra
     protected function defineEnvironment($app): void
     {
         $app['config']->set('neopay-dynamic-retail', [
-            'url' => 'https://pos.test/api/',
-            'auth_url' => 'https://auth.test/authenticate',
             'membership_id' => 'MEM',
             'secret_key' => 'SECRET',
             'merchant_user' => 'user',
@@ -32,15 +34,17 @@ abstract class TestCase extends Orchestra
             'terminal_id' => 'T1',
             'card_acq_id' => 'A1',
             'timeout' => 5,
+            'test' => true,
         ]);
         $app['config']->set('cache.default', 'array');
     }
 
     protected function fake(string $responseCode = '00', array $extra = []): void
     {
+        Http::preventStrayRequests();
         Http::fake([
-            'auth.test/*' => Http::response(['accessToken' => ['token' => 'JWT']]),
-            'pos.test/*' => Http::response($extra + [
+            self::TEST_AUTH_URL => Http::response(['accessToken' => ['token' => 'JWT']]),
+            self::TEST_POS_URL.'*' => Http::response($extra + [
                 'responseCode' => $responseCode,
                 'privateUse63' => ['alternateHostResponse22' => 'FONDOS INSUFICIENTES'],
             ]),
@@ -51,7 +55,7 @@ abstract class TestCase extends Orchestra
     {
         return collect(Http::recorded())
             ->map(fn ($pair) => $pair[0])
-            ->filter(fn (Request $r) => str_starts_with($r->url(), 'https://pos.test/'))
+            ->filter(fn (Request $r) => str_starts_with($r->url(), self::TEST_POS_URL))
             ->values()
             ->all();
     }

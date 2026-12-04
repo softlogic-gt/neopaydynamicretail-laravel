@@ -28,10 +28,10 @@ class ActionsTest extends TestCase
 
         $urls = array_map(fn ($r) => $r->url(), $this->posRequests());
         $this->assertSame([
-            'https://pos.test/api/paymentcommercesettlement',
-            'https://pos.test/api/transactiondetail',
-            'https://pos.test/api/settlementbatch',
-            'https://pos.test/api/reporttotals',
+            self::TEST_POS_URL.'paymentcommercesettlement',
+            self::TEST_POS_URL.'transactiondetail',
+            self::TEST_POS_URL.'settlementbatch',
+            self::TEST_POS_URL.'reporttotals',
         ], $urls);
 
         foreach ($this->posRequests() as $request) {

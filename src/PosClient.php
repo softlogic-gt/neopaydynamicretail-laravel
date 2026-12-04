@@ -16,6 +16,14 @@ class PosClient
 
     private const TOKEN_TTL = 240;
 
+    private const TEST_POS_URL = 'https://developervisanet.com.gt:60800/NEO_POS_SOCKET/api/v1/pospayment/';
+
+    private const TEST_AUTH_URL = 'https://developer.visanet.com.gt/VNGAuthenticator/api/Membership/Authenticate';
+
+    private const PRODUCTION_POS_URL = 'https://pending';
+
+    private const PRODUCTION_AUTH_URL = 'https://pending';
+
     private PosLogger $logger;
 
     public function __construct(?PosLogger $logger = null)
@@ -71,26 +79,39 @@ class PosClient
 
     private function http(): PendingRequest
     {
-        return Http::baseUrl($this->required('url'))
+        $test = config('neopay-dynamic-retail.test');
+
+        if (! is_bool($test)) {
+            throw new PosException('neopay-dynamic-retail.test must be a boolean.');
+        }
+
+        $url = $test ? self::TEST_POS_URL : self::PRODUCTION_POS_URL;
+        $authUrl = $test ? self::TEST_AUTH_URL : self::PRODUCTION_AUTH_URL;
+
+        if ($url === 'https://pending' || $authUrl === 'https://pending') {
+            throw new PosException('NeoPay Dynamic Retail production endpoints are unavailable.');
+        }
+
+        return Http::baseUrl($url)
             ->timeout(config('neopay-dynamic-retail.timeout'))
             ->acceptJson()
             ->withHeaders([
-                'Authorization' => 'Bearer '.$this->token(),
+                'Authorization' => 'Bearer '.$this->token($authUrl),
                 'merchantUser' => (string) config('neopay-dynamic-retail.merchant_user'),
                 'merchantPasswd' => (string) config('neopay-dynamic-retail.merchant_password'),
             ]);
     }
 
-    private function token(): string
+    private function token(string $authUrl): string
     {
-        return Cache::remember(self::TOKEN_KEY, self::TOKEN_TTL, function () {
+        return Cache::remember(self::TOKEN_KEY, self::TOKEN_TTL, function () use ($authUrl) {
             try {
                 $token = Http::timeout(config('neopay-dynamic-retail.timeout'))
                     ->withHeaders([
                         'membershipId' => (string) config('neopay-dynamic-retail.membership_id'),
                         'secretKey' => (string) config('neopay-dynamic-retail.secret_key'),
                     ])
-                    ->get($this->required('auth_url'))
+                    ->get($authUrl)
                     ->throw()
                     ->json('accessToken.token');
             } catch (RequestException $e) {
@@ -105,11 +126,5 @@ class PosClient
 
             return $token ?: throw new PosException('Authentication did not return a token.');
         });
-    }
-
-    private function required(string $key): string
-    {
-        return config("neopay-dynamic-retail.{$key}")
-            ?: throw new PosException("neopay-dynamic-retail.{$key} is not set.");
     }
 }

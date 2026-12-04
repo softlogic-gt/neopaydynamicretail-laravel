@@ -20,7 +20,7 @@ class PosClientTest extends TestCase
         Authorization::annulment(1)->submit();
         SettlementDetail::forBatch(243)->submit();
 
-        $auth = collect(Http::recorded())->filter(fn ($p) => str_contains($p[0]->url(), 'auth.test'));
+        $auth = collect(Http::recorded())->filter(fn ($p) => $p[0]->url() === self::TEST_AUTH_URL);
         $this->assertCount(1, $auth);
         $this->assertSame('JWT', Cache::get('neopay-dynamic-retail.token'));
     }
@@ -41,8 +41,8 @@ class PosClientTest extends TestCase
     public function test_response_code_without_description_uses_code_as_message(): void
     {
         Http::fake([
-            'auth.test/*' => Http::response(['accessToken' => ['token' => 'JWT']]),
-            'pos.test/*' => Http::response(['responseCode' => '05']),
+            self::TEST_AUTH_URL => Http::response(['accessToken' => ['token' => 'JWT']]),
+            self::TEST_POS_URL.'*' => Http::response(['responseCode' => '05']),
         ]);
 
         $this->expectExceptionObject(new PosException('responseCode 05'));
@@ -52,8 +52,8 @@ class PosClientTest extends TestCase
     public function test_missing_response_code_is_an_error(): void
     {
         Http::fake([
-            'auth.test/*' => Http::response(['accessToken' => ['token' => 'JWT']]),
-            'pos.test/*' => Http::response([]),
+            self::TEST_AUTH_URL => Http::response(['accessToken' => ['token' => 'JWT']]),
+            self::TEST_POS_URL.'*' => Http::response([]),
         ]);
 
         $this->expectException(PosException::class);
@@ -63,35 +63,40 @@ class PosClientTest extends TestCase
     public function test_http_failure_is_wrapped(): void
     {
         Http::fake([
-            'auth.test/*' => Http::response(['accessToken' => ['token' => 'JWT']]),
-            'pos.test/*' => Http::response([], 500),
+            self::TEST_AUTH_URL => Http::response(['accessToken' => ['token' => 'JWT']]),
+            self::TEST_POS_URL.'*' => Http::response([], 500),
         ]);
 
         $this->expectException(PosException::class);
         Authorization::sale(1, 10)->submit();
     }
 
-    public function test_missing_url_throws(): void
+    public function test_missing_test_throws(): void
     {
-        config(['neopay-dynamic-retail.url' => null]);
+        config(['neopay-dynamic-retail.test' => null]);
         $this->fake();
 
-        $this->expectExceptionMessage('neopay-dynamic-retail.url is not set.');
+        $this->expectExceptionMessage('neopay-dynamic-retail.test must be a boolean.');
         Authorization::annulment(1)->submit();
     }
 
-    public function test_missing_auth_url_throws(): void
+    public function test_production_mode_fails_without_sending_a_request(): void
     {
-        config(['neopay-dynamic-retail.auth_url' => null]);
+        config(['neopay-dynamic-retail.test' => false]);
         $this->fake();
 
-        $this->expectExceptionMessage('neopay-dynamic-retail.auth_url is not set.');
-        Authorization::annulment(1)->submit();
+        try {
+            Authorization::annulment(1)->submit();
+            $this->fail('Expected PosException');
+        } catch (PosException $e) {
+            $this->assertSame('NeoPay Dynamic Retail production endpoints are unavailable.', $e->getMessage());
+            Http::assertNothingSent();
+        }
     }
 
     public function test_authentication_without_token_throws(): void
     {
-        Http::fake(['auth.test/*' => Http::response(['accessToken' => []])]);
+        Http::fake([self::TEST_AUTH_URL => Http::response(['accessToken' => []])]);
 
         $this->expectExceptionMessage('Authentication did not return a token.');
         Authorization::annulment(1)->submit();
@@ -99,7 +104,7 @@ class PosClientTest extends TestCase
 
     public function test_authentication_failure_is_wrapped(): void
     {
-        Http::fake(['auth.test/*' => Http::response([], 401)]);
+        Http::fake([self::TEST_AUTH_URL => Http::response([], 401)]);
 
         $this->expectException(PosException::class);
         Authorization::annulment(1)->submit();
@@ -108,10 +113,10 @@ class PosClientTest extends TestCase
     public function test_expired_token_is_renewed_and_request_retried_once(): void
     {
         Http::fake([
-            'auth.test/*' => Http::sequence()
+            self::TEST_AUTH_URL => Http::sequence()
                 ->push(['accessToken' => ['token' => 'OLD']])
                 ->push(['accessToken' => ['token' => 'NEW']]),
-            'pos.test/*' => Http::sequence()
+            self::TEST_POS_URL.'*' => Http::sequence()
                 ->push([], 401)
                 ->push(['responseCode' => '00']),
         ]);
@@ -126,8 +131,8 @@ class PosClientTest extends TestCase
     public function test_persistent_401_does_not_loop(): void
     {
         Http::fake([
-            'auth.test/*' => Http::response(['accessToken' => ['token' => 'JWT']]),
-            'pos.test/*' => Http::response([], 401),
+            self::TEST_AUTH_URL => Http::response(['accessToken' => ['token' => 'JWT']]),
+            self::TEST_POS_URL.'*' => Http::response([], 401),
         ]);
 
         try {
@@ -142,8 +147,8 @@ class PosClientTest extends TestCase
     {
         $calls = 0;
         Http::fake([
-            'auth.test/*' => Http::response(['accessToken' => ['token' => 'JWT']]),
-            'pos.test/*' => function () use (&$calls) {
+            self::TEST_AUTH_URL => Http::response(['accessToken' => ['token' => 'JWT']]),
+            self::TEST_POS_URL.'*' => function () use (&$calls) {
                 $calls++;
 
                 throw new ConnectionException('cURL error 28: Operation timed out');
@@ -163,7 +168,7 @@ class PosClientTest extends TestCase
 
     public function test_connection_failure_on_authentication_throws_connection_exception(): void
     {
-        Http::fake(['auth.test/*' => fn () => throw new ConnectionException('Could not resolve host')]);
+        Http::fake([self::TEST_AUTH_URL => fn () => throw new ConnectionException('Could not resolve host')]);
 
         $this->expectException(PosConnectionException::class);
         Authorization::sale(1, 10)->submit();

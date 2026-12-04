@@ -81,8 +81,8 @@ class LoggingTest extends TestCase
     public function test_http_failures_are_logged_without_response_body(): void
     {
         Http::fake([
-            'auth.test/*' => Http::response(['accessToken' => ['token' => 'JWT']]),
-            'pos.test/*' => Http::response(['detail' => 'datos sensibles'], 500),
+            self::TEST_AUTH_URL => Http::response(['accessToken' => ['token' => 'JWT']]),
+            self::TEST_POS_URL.'*' => Http::response(['detail' => 'datos sensibles'], 500),
         ]);
         $this->captureLogs();
 
@@ -98,7 +98,7 @@ class LoggingTest extends TestCase
 
     public function test_authentication_failure_is_logged(): void
     {
-        Http::fake(['auth.test/*' => Http::response([], 401)]);
+        Http::fake([self::TEST_AUTH_URL => Http::response([], 401)]);
         $this->captureLogs();
 
         try {
@@ -112,8 +112,8 @@ class LoggingTest extends TestCase
     public function test_connection_failure_is_logged_with_null_status(): void
     {
         Http::fake([
-            'auth.test/*' => Http::response(['accessToken' => ['token' => 'JWT']]),
-            'pos.test/*' => fn () => throw new ConnectionException('timed out'),
+            self::TEST_AUTH_URL => Http::response(['accessToken' => ['token' => 'JWT']]),
+            self::TEST_POS_URL.'*' => fn () => throw new ConnectionException('timed out'),
         ]);
         $this->captureLogs();
 
